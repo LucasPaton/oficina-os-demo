@@ -1,0 +1,12 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DEMO_MODE: "1"
+    volumes:
+      - dados:/data
+
+volumes:
+  dados:

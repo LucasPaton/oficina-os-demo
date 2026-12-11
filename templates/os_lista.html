@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "macros.html" import selo %}
+{% block title %}Painel{% endblock %}
+{% block main %}
+{% set na_oficina = cont.get('Entrada', 0) + cont.get('Em andamento', 0) + cont.get('Concluída', 0) %}
+{% set aba = 'pagar' if pagar else ('busca' if q else (status or 'abertas')) %}
+
+<section class="hero">
+  <form method="get" class="busca">
+    <input type="search" name="q" value="{{ q }}" placeholder="Buscar por placa, cliente ou nº da OS" aria-label="Buscar" autofocus>
+    <button class="btn">Buscar</button>
+  </form>
+</section>
+
+<section class="painel" aria-label="Resumo da oficina">
+  <a class="kpi {{ 'ativo' if aba == 'abertas' }}" href="/"><strong>{{ na_oficina }}</strong><span>Na oficina</span></a>
+  <a class="kpi k-entrada {{ 'ativo' if aba == 'Entrada' }}" href="/?status=Entrada"><strong>{{ cont.get('Entrada', 0) }}</strong><span>Aguardando diagnóstico</span></a>
+  <a class="kpi k-andamento {{ 'ativo' if aba == 'Em andamento' }}" href="/?status=Em+andamento"><strong>{{ cont.get('Em andamento', 0) }}</strong><span>Em andamento</span></a>
+  <a class="kpi k-concluida {{ 'ativo' if aba == 'Concluída' }}" href="/?status=Conclu%C3%ADda"><strong>{{ cont.get('Concluída', 0) }}</strong><span>Prontas para retirada</span></a>
+  <a class="kpi k-receber {{ 'ativo' if aba == 'pagar' }}" href="/?pagar=1"><strong>R$ {{ a_receber|brl }}</strong><span>A receber · {{ n_receber }} OS</span></a>
+</section>
+
+<div class="cab">
+  <h1>{% if aba == 'busca' %}Resultado da busca por “{{ q }}”
+      {% elif aba == 'pagar' %}OS a receber
+      {% elif aba == 'abertas' %}Veículos na oficina
+      {% elif aba == 'todas' %}Todas as OS
+      {% else %}{{ status }}{% endif %}</h1>
+  <nav class="abas">
+    <a href="/" {{ 'class=ativo' if aba == 'abertas' }}>Na oficina</a>
+    <a href="/?status=Entregue" {{ 'class=ativo' if aba == 'Entregue' }}>Entregues</a>
+    <a href="/?status=Cancelada" {{ 'class=ativo' if aba == 'Cancelada' }}>Canceladas</a>
+    <a href="/?status=todas" {{ 'class=ativo' if aba == 'todas' }}>Todas</a>
+  </nav>
+</div>
+
+{% if oss %}
+<table class="lista">
+  <thead><tr><th>Nº</th><th>Placa</th><th>Veículo</th><th>Cliente</th><th>Entrada</th><th>Previsão</th><th>Status</th><th class="n">Total (R$)</th></tr></thead>
+  <tbody>
+  {% for o in oss %}
+  {% set atrasada = o.previsao and o.previsao < hoje and o.status not in ('Entregue', 'Cancelada') %}
+  <tr onclick="location='/os/{{ o.numero }}'">
+    <td><a href="/os/{{ o.numero }}">{{ '%04d' % o.numero }}</a></td>
+    <td><strong>{{ o.placa }}</strong></td>
+    <td>{{ o.marca }} {{ o.modelo }}</td>
+    <td>{{ o.nome }}</td>
+    <td>{{ o.entrada|data }}</td>
+    <td {{ 'class=atraso' if atrasada }}>{{ o.previsao|data or '—' }}{% if atrasada %} · atrasada{% endif %}</td>
+    <td>{{ selo(o.status) }}{% if o.pago %} <span class="status pago">Pago</span>{% endif %}</td>
+    <td class="n">{{ total[o.id]|brl }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="vazio caixa-vazia">Nenhuma OS encontrada aqui.
+  {% if aba == 'abertas' %}<a href="/entrada">Registrar a entrada de um veículo</a>{% else %}<a href="/?status=todas">Ver todas</a>{% endif %}</p>
+{% endif %}
+{% endblock %}

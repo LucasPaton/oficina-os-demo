@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% from "macros.html" import campo, area, selo %}
+{% block title %}OS {{ '%04d' % o.numero }}{% endblock %}
+{% block main %}
+{% set fd = 'form="dados"' %}
+<form method="post" id="dados">{{ csrf_input }}</form>
+
+<div class="cab">
+  <h1>OS Nº {{ '%04d' % o.numero }} {{ selo(o.status) }}{% if o.pago %} <span class="status pago">Pago</span>{% endif %}</h1>
+  <div class="acoes-topo">
+    {% if proximo %}
+    <form method="post" action="/os/{{ o.numero }}/status">{{ csrf_input }}
+      <input type="hidden" name="status" value="{{ proximo[0] }}">
+      <button class="btn">{{ proximo[1] }} →</button>
+    </form>
+    {% endif %}
+    <a class="btn primario" href="/os/{{ o.numero }}/imprimir" target="_blank">Imprimir</a>
+  </div>
+</div>
+
+<ol class="etapas" aria-label="Andamento da OS">
+  {% set ordem = ['Entrada', 'Em andamento', 'Concluída', 'Entregue'] %}
+  {% set pos = ordem.index(o.status) if o.status in ordem else -1 %}
+  {% for s in ordem %}
+  <li class="{{ 'feita' if loop.index0 < pos }} {{ 'atual' if loop.index0 == pos }}">{{ s }}</li>
+  {% endfor %}
+  {% if o.status == 'Cancelada' %}<li class="atual cancelada">Cancelada</li>{% endif %}
+</ol>
+
+<div class="duas">
+  <div class="cartao">
+    <h2>Cliente</h2>
+    <a href="/cliente/{{ cli.id }}">{{ cli.nome }}</a>
+    <div class="dica">{{ cli.telefone }}{% if cli.cpf_cnpj %} · {{ cli.cpf_cnpj }}{% endif %}</div>
+  </div>
+  <div class="cartao">
+    <h2>Veículo</h2>
+    <a href="/veiculo/{{ v.id }}">{{ v.placa }}</a> {{ v.marca }} {{ v.modelo }}
+    <div class="dica">{{ [v.ano, v.cor, v.combustivel]|select|join(' · ') }}</div>
+  </div>
+</div>
+
+<section class="cartao">
+  <h2>1 · Entrada do veículo</h2>
+  <div class="grade">
+    {{ campo('km', 'Km', o.km, 'text', 'inputmode="numeric" ' ~ fd) }}
+    {{ campo('previsao', 'Previsão de entrega', o.previsao, 'date', fd) }}
+    <div class="largo">{{ area('problema', 'Problema relatado pelo cliente', o.problema, 2, fd) }}</div>
+    <div class="largo">{{ area('avarias', 'Estado do veículo / avarias', o.avarias, 2, fd) }}</div>
+  </div>
+</section>
+
+<section class="cartao" id="itens">
+  <h2>2 · Laudo técnico</h2>
+  {{ area('laudo', 'Diagnóstico (o que foi encontrado e o que precisa ser feito)', o.laudo, 2, fd) }}
+
+  <div class="laudo-grid">
+    <div>
+      <h3>Produtos e serviços</h3>
+      {% if itens %}
+      <table>
+        <thead><tr><th class="n">Qtd</th><th>Produto / Serviço</th><th>Tipo</th><th class="n">Valor unitário</th><th class="n">Valor total</th><th></th></tr></thead>
+        <tbody>
+        {% for i in itens %}
+        <tr {{ 'class=editando' if i.id == item_id }}>
+          <td class="n">{{ i.qtd|qtd }}</td>
+          <td>{{ i.descricao }}</td>
+          <td class="dica">{{ 'Peça' if i.tipo == 'peca' else 'Mão de obra' }}</td>
+          <td class="n">{{ i.valor_unit|brl }}</td>
+          <td class="n">{{ i|total_item|brl }}</td>
+          <td class="acoes">{% if not travada %}
+            <a href="/os/{{ o.numero }}?editar={{ i.id }}#item-form">Editar</a>
+            <form method="post" action="/os/{{ o.numero }}/item/{{ i.id }}/excluir"
+                  onsubmit="return confirm('Remover este item?')">{{ csrf_input }}<button class="link perigo">Remover</button></form>
+          {% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<p class="vazio">Nenhum item lançado ainda.</p>{% endif %}
+
+      {% if travada %}
+      <p class="dica">OS entregue e paga: para alterar os itens, mude o status no fechamento.</p>
+      {% else %}
+      <form method="post" id="item-form" class="item-form"
+            action="/os/{{ o.numero }}/item{{ '/%d' % item_id if item_id }}">
+        {{ csrf_input }}
+        <label>Tipo<select name="tipo">
+          <option value="peca" {{ 'selected' if fi and fi.tipo == 'peca' }}>Peça</option>
+          <option value="servico" {{ 'selected' if fi and fi.tipo == 'servico' }}>Mão de obra</option>
+        </select></label>
+        {{ campo('descricao', 'Produto / Serviço', fi.descricao if fi, 'text', 'required') }}
+        {{ campo('qtd', 'Qtd', fi.qtd if fi else '1', 'text', 'required inputmode="decimal"') }}
+        {{ campo('valor_unit', 'Valor unitário (R$)', fi.valor_unit if fi, 'text', 'required inputmode="decimal" placeholder="0,00"') }}
+        <button class="btn">{{ 'Salvar item' if item_id else 'Adicionar' }}</button>
+        {% if item_id %}<a href="/os/{{ o.numero }}#itens">Cancelar</a>{% endif %}
+      </form>
+      {% endif %}
+    </div>
+
+    <aside id="notas" class="notas">
+      <h3>Comprovantes de compra das peças</h3>
+      <p class="dica">Ficam salvos na OS e não saem no impresso.</p>
+      {% for n in notas %}
+      <div class="nota">
+        {% if n.arquivo %}
+        <a href="/nota/{{ n.id }}" target="_blank" title="Abrir em tamanho real">
+          {% if n.arquivo.endswith('.pdf') %}<span class="pdf">PDF · abrir nota</span>
+          {% else %}<img src="/nota/{{ n.id }}" alt="Foto da nota fiscal {{ loop.index }}" loading="lazy">{% endif %}
+        </a>
+        {% else %}<span class="dica">Compra sem anexo</span>{% endif %}
+        <form method="post" action="/os/{{ o.numero }}/nota/{{ n.id }}">{{ csrf_input }}
+          <label>Resumo (fica salvo na OS, não sai no impresso). Confira: a leitura automática pode errar.
+            <textarea name="texto" rows="3" maxlength="2000" placeholder="Ex.: NF 1234 · Autopeças Exemplo · 03/03/2026 · R$ 4.280,00">{{ n.texto or '' }}</textarea></label>
+          <button class="btn pequeno">Salvar resumo</button>
+        </form>
+        {% if n.arquivo %}
+        <form method="post" action="/os/{{ o.numero }}/nota/{{ n.id }}/ler"
+              onsubmit="return confirm('Ler a nota de novo? O resumo atual será substituído.')">{{ csrf_input }}<button class="link">Ler texto da nota de novo</button></form>
+        {% endif %}
+        <form method="post" action="/os/{{ o.numero }}/nota/{{ n.id }}/excluir"
+              onsubmit="return confirm('Remover esta nota fiscal?')">{{ csrf_input }}<button class="link perigo">Remover nota</button></form>
+      </div>
+      {% else %}<p class="vazio">Nenhum comprovante ainda.</p>{% endfor %}
+      <form method="post" enctype="multipart/form-data" action="/os/{{ o.numero }}/nota" class="nota-envio">
+        {{ csrf_input }}
+        <p class="dica-foto"><strong>Para a leitura automática funcionar bem:</strong> fotografe a nota com o app
+          <strong>CamScanner</strong>, em local bem iluminado, com a folha inteira e reta. Pode enviar o PDF ou a imagem (JPG) que o app gera.</p>
+        <label>Anexar fotos ou PDFs (pode escolher vários de uma vez)
+          <input type="file" name="arquivo" multiple accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+        <label>Resumo (deixe em branco para o sistema ler a nota sozinho)
+          <textarea name="texto" rows="3" maxlength="2000"></textarea></label>
+        <button type="button" class="link"
+          onclick="const t = this.form.texto; t.value = 'Mercado Livre · Compra nº  · Vendedor:  · Data:  · Total R$ '; t.focus()">Compra pelo Mercado Livre (sem nota em papel)</button>
+        <p class="dica">No Mercado Livre, abra a compra em “Minhas compras” e copie o nº da compra, o vendedor,
+          a data e o total. Ou anexe o print da tela da compra e deixe o resumo em branco: o sistema lê o nº da compra,
+          a data, o produto, o vendedor e o total.</p>
+        <button class="btn">Adicionar comprovante</button>
+      </form>
+    </aside>
+  </div>
+</section>
+
+<section class="cartao">
+  <h2>3 · Fechamento</h2>
+  <div class="fecha-grid">
+    <div class="grade">
+      <label>Status<select name="status" form="dados">
+        {% for s in STATUS %}<option {{ 'selected' if s == o.status }}>{{ s }}</option>{% endfor %}
+      </select></label>
+      {{ campo('desconto', 'Desconto (R$)', o.desconto|brl, 'text', 'inputmode="decimal" ' ~ fd) }}
+      {{ campo('forma_pgto', 'Forma de pagamento', o.forma_pgto, 'text', 'list="formas" ' ~ fd) }}
+      <label class="check"><input type="checkbox" name="pago" value="1" form="dados" {{ 'checked' if o.pago }}> Pago
+        {% if o.pago_em %}<span class="dica">em {{ o.pago_em|data }}</span>{% endif %}</label>
+      <div class="largo">{{ area('observacoes', 'Observações (saem no impresso)', o.observacoes, 2, fd) }}</div>
+    </div>
+    <table class="resumo">
+      <tr><td>Total de peças</td><td class="n">{{ t.pecas|brl }}</td></tr>
+      <tr><td>Total de mão de obra</td><td class="n">{{ t.mao_de_obra|brl }}</td></tr>
+      {% if t.desconto %}
+      <tr><td>Subtotal</td><td class="n">{{ t.subtotal|brl }}</td></tr>
+      <tr><td>Desconto</td><td class="n">− {{ t.desconto|brl }}</td></tr>
+      {% endif %}
+      <tr class="total"><td>Total geral R$</td><td class="n">{{ t.total|brl }}</td></tr>
+    </table>
+  </div>
+  <datalist id="formas"><option>Pix<option>Dinheiro<option>Cartão de crédito<option>Cartão de débito<option>Boleto</datalist>
+</section>
+
+<div class="barra-salvar">
+  <span id="nao-salvo" class="dica" hidden>Há alterações não salvas.</span>
+  <button class="btn primario" form="dados">Salvar OS</button>
+</div>
+
+<form method="post" action="/os/{{ o.numero }}/excluir"
+      onsubmit="return confirm('Excluir a OS {{ '%04d' % o.numero }}, os itens e as notas anexadas? Não dá para desfazer.')">
+  {{ csrf_input }}<button class="link perigo">Excluir esta OS</button>
+</form>
+
+<script>
+// Avisa antes de sair da página com dados da OS digitados e não salvos
+// (adicionar item ou anexar nota recarrega a página).
+let sujo = false;
+const dados = document.getElementById('dados'), aviso = document.getElementById('nao-salvo');
+for (const el of dados.elements) el.addEventListener('input', () => { sujo = true; aviso.hidden = false; });
+dados.addEventListener('submit', () => { sujo = false; });
+addEventListener('beforeunload', e => { if (sujo) e.preventDefault(); });
+</script>
+{% endblock %}

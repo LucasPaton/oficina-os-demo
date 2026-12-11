@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}OS{% endblock %} · {{ oficina }}</title>
+<link rel="icon" href="{{ url_for('static', filename='logo.svg') }}" type="image/svg+xml">
+<meta name="theme-color" content="#1f2937">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if session.ok %}
+<header class="topo">
+  <span class="marca"><img src="{{ url_for('static', filename='logo.svg') }}" alt="">{{ oficina }}</span>
+  <nav>
+    <a href="/">Ordens de serviço</a>
+    <a href="/clientes">Clientes</a>
+  </nav>
+  <a class="btn primario" href="/entrada">+ Nova entrada</a>
+  <span class="quem">{{ session.usuario }}</span>
+  <a class="engrenagem" href="/config" title="Configurações" aria-label="Configurações">&#9881;</a>
+  <form method="post" action="/sair">{{ csrf_input }}<button class="link">Sair</button></form>
+</header>
+{% endif %}
+<main>
+{% for m in get_flashed_messages() %}<p class="aviso" role="status">{{ m }}</p>{% endfor %}
+{% if erro %}<p class="erro" role="alert">{{ erro }}</p>{% endif %}
+{% block main %}{% endblock %}
+</main>
+</body>
+</html>

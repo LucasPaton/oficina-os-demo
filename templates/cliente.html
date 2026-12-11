@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "macros.html" import campo, tabela_os %}
+{% block title %}{{ cl.nome }}{% endblock %}
+{% block main %}
+<h1>{{ cl.nome }}</h1>
+<form method="post" class="cartao">
+  {{ csrf_input }}
+  <h2>Dados do cliente</h2>
+  <div class="grade">
+    {{ campo('nome', 'Nome *', cl.nome, 'text', 'required') }}
+    {{ campo('telefone', 'Telefone', cl.telefone, 'tel') }}
+    {{ campo('cpf_cnpj', 'CPF / CNPJ', cl.cpf_cnpj) }}
+    {{ campo('email', 'E-mail', cl.email, 'email') }}
+    <div class="largo">{{ campo('endereco', 'Endereço', cl.endereco) }}</div>
+  </div>
+  <button class="btn primario">Salvar</button>
+</form>
+
+<section class="cartao">
+  <h2>Veículos</h2>
+  {% for v in veiculos %}
+  <p><a href="/veiculo/{{ v.id }}">{{ v.placa }}</a> {{ v.marca }} {{ v.modelo }} {{ v.ano }}
+     · <a href="/entrada?placa={{ v.placa }}">Nova entrada</a></p>
+  {% else %}<p class="vazio">Nenhum veículo.</p>{% endfor %}
+</section>
+
+<section class="cartao">
+  <h2>Histórico de OS</h2>
+  {{ tabela_os(oss, 'Placa') }}
+</section>
+
+<form method="post" action="/cliente/{{ cl.id }}/excluir" onsubmit="return confirm('Excluir este cliente e os veículos dele?')">
+  {{ csrf_input }}<button class="link perigo">Excluir cliente</button>
+</form>
+{% endblock %}
