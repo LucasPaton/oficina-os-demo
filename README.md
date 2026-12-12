@@ -1,15 +1,29 @@
-# Oficina Demo — sistema de ordens de serviço
+# Oficina Demo: sistema de ordens de serviço
 
-Sistema web para oficina mecânica: entrada do veículo → ordem de serviço (peças, mão de obra,
-laudo, pagamento) → impressão em A4. Esta é uma **versão de demonstração com dados fictícios**
-de um sistema que roda em produção numa oficina real; nenhum dado, nome ou marca real está
-neste repositório.
+Sistema web para oficina mecânica. O fluxo vai da entrada do veículo à ordem de serviço (peças, mão de obra, laudo, pagamento) e termina na impressão em A4.
+
+[![CI](https://github.com/LucasPaton/oficina-os-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasPaton/oficina-os-demo/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-SQLite-000000?logo=flask&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
+
+![Painel com os veículos na oficina](docs/img/painel.png)
+
+## Sobre
+
+Esta é uma **versão de demonstração, com dados fictícios**, de um sistema que desenvolvi e que roda em produção numa oficina real. Nenhum dado, nome ou marca real está neste repositório.
+
+O sistema substitui as fichas de papel do atendimento:
+- cadastra cliente e veículo pela placa;
+- acompanha cada OS por status (Entrada, Em andamento, Concluída, Entregue);
+- calcula totais e pagamentos;
+- imprime a OS para o cliente assinar.
 
 ## Telas
 
-> _Capturas de tela em breve._
->
-> `docs/img/painel.png` · `docs/img/os.png` · `docs/img/impressao.png`
+| Ordem de serviço | Impressão em A4 |
+|---|---|
+| ![Tela de uma OS em andamento](docs/img/os.png) | ![OS pronta para imprimir ou salvar em PDF](docs/img/impressao.png) |
 
 ## Funcionalidades
 
@@ -98,7 +112,7 @@ Variáveis: `OFICINA_TESSERACT` (caminho do executável), `OFICINA_OCR_PSM` (mod
 - HTML + CSS puros, sem framework de front-end nem JavaScript de build.
 - **pytest**, **Docker** e **GitHub Actions** (testes + build e smoke test da imagem).
 
-## Decisões
+## Decisões técnicas
 
 - **Dinheiro em centavos (`int`)**, nunca `float`; parser próprio para o formato brasileiro
   (`1.730,00`), com `CHECK` no banco contra valores negativos.
@@ -115,7 +129,7 @@ Variáveis: `OFICINA_TESSERACT` (caminho do executável), `OFICINA_OCR_PSM` (mod
 - **Contas de demonstração isoladas por flag no banco** em vez de um usuário especial no
   código: o mesmo binário serve para demo e para uso real.
 
-## Estrutura
+## Estrutura do projeto
 
 ```
 app.py        rotas, autenticação, OCR
@@ -125,3 +139,7 @@ templates/    telas (Jinja2)
 static/       CSS e logo genérica
 tests/        testes pytest
 ```
+
+## Autor
+
+Lucas Paton · [LinkedIn](https://www.linkedin.com/in/lucas-paton-120620268) · [GitHub](https://github.com/LucasPaton)
