@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Primeiro acesso' if primeiro else 'Entrar' }}{% endblock %}
+{% block main %}
+<form method="post" class="caixa-login">
+  {{ csrf_input }}
+  <img class="logo" src="{{ url_for('static', filename='logo.svg') }}" alt="">
+  <h1>{{ 'Primeiro acesso' if primeiro else oficina }}</h1>
+  {% if primeiro %}<p>Crie o administrador do sistema: usuário e senha (mínimo 6 caracteres). Só o administrador cria outros usuários.</p>{% endif %}
+  <label>Usuário<input name="nome" required autofocus autocomplete="username" maxlength="30"></label>
+  <label>Senha<input type="password" name="senha" required
+    autocomplete="{{ 'new-password' if primeiro else 'current-password' }}"></label>
+  <button class="btn primario">{{ 'Criar administrador' if primeiro else 'Entrar' }}</button>
+  {% if demo %}<p class="dica">Modo demonstração: entre como <b>admin</b> / <b>demo1234</b>
+    (administrador) ou <b>atendente</b> / <b>demo1234</b> (usuário comum).</p>{% endif %}
+</form>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Clientes{% endblock %}
+{% block main %}
+<h1>Clientes</h1>
+<form class="filtro" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Nome, telefone, placa ou marca do carro" aria-label="Buscar" autofocus>
+  <button class="btn">Buscar</button>
+</form>
+{% if clientes %}
+<table>
+  <thead><tr><th>Nome</th><th>Telefone</th><th>CPF / CNPJ</th><th>Carros atendidos</th></tr></thead>
+  <tbody>
+  {% for c in clientes %}
+  <tr><td><a href="/cliente/{{ c.id }}">{{ c.nome }}</a></td><td>{{ c.telefone }}</td>
+      <td>{{ c.cpf_cnpj }}</td><td>{{ c.carros or '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="vazio">Nenhum cliente encontrado. Clientes são cadastrados ao registrar uma <a href="/entrada">nova entrada</a>.</p>
+{% endif %}
+{% endblock %}

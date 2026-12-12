@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>OS {{ '%04d' % o.numero }} · {{ v.placa }}</title>
+<style>
+@page { size: A4; margin: 12mm; }
+* { box-sizing: border-box; }
+body { font: 10pt/1.35 Arial, Helvetica, sans-serif; color: #000; margin: 0; }
+.folha { max-width: 186mm; margin: 0 auto; }
+@media screen {
+  body { background: #e5e7eb; }
+  .folha { background: #fff; padding: 12mm; margin: 16px auto; box-shadow: 0 1px 6px rgba(0,0,0,.25); }
+  .barra { text-align: center; padding: 12px; }
+  .barra button { font: inherit; padding: 8px 20px; cursor: pointer; }
+}
+@media print { .barra { display: none; } }
+.topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+        border-bottom: 2px solid #000; padding-bottom: 6px; }
+.topo img { max-height: 18mm; max-width: 30mm; }
+.oficina { flex: 1; font-size: 8.5pt; }
+.oficina strong { font-size: 14pt; display: block; }
+.num { text-align: right; font-size: 8.5pt; white-space: nowrap; }
+.num strong { font-size: 13pt; display: block; }
+.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
+.bloco { border: 1px solid #888; padding: 3px 6px 4px; margin-top: 6px; white-space: pre-line; break-inside: avoid; }
+.bloco h2 { font-size: 7pt; letter-spacing: .06em; color: #444; margin: 0 0 1px; white-space: normal; }
+table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+th, td { padding: 2px 6px; border-bottom: 1px solid #bbb; text-align: left; vertical-align: top; }
+th { font-size: 8pt; border-bottom: 1px solid #000; }
+.n { text-align: right; white-space: nowrap; }
+.grupo td { font-weight: bold; font-size: 8pt; letter-spacing: .06em; padding-top: 5px; }
+.somas { width: 72mm; margin: 4px 0 0 auto; }
+.somas td { border: 0; padding: 1px 6px; }
+.somas .final td { font-weight: bold; font-size: 12pt; border-top: 2px solid #000; }
+.pago { display: inline-block; border: 2px solid #000; padding: 2px 10px; font-weight: bold;
+        margin-top: 8px; transform: rotate(-2deg); }
+.rodape { break-inside: avoid; }
+.autorizo { margin-top: 10px; font-size: 8.5pt; }
+.assin { display: grid; grid-template-columns: 1fr 1fr; gap: 16mm; margin-top: 14mm; }
+.assin div { border-top: 1px solid #000; text-align: center; font-size: 8pt; padding-top: 2px; }
+</style>
+</head>
+<body onload="window.print()">
+<div class="barra"><button onclick="window.print()">Imprimir / salvar em PDF</button></div>
+<div class="folha">
+  <div class="topo">
+    {% if logo %}<img src="{{ url_for('static', filename='logo.svg') }}" alt="">{% endif %}
+    <div class="oficina">
+      <strong>{{ of.nome or oficina }}</strong>
+      {{ of.endereco }}{% if of.endereco %}<br>{% endif %}
+      {{ [of.telefone, of.email, ('CNPJ ' ~ of.cnpj) if of.cnpj]|select|join(' · ') }}
+    </div>
+    <div class="num">
+      <strong>ORDEM DE SERVIÇO Nº {{ '%04d' % o.numero }}</strong>
+      Entrada {{ o.entrada|data }}{% if o.previsao %} · Previsão {{ o.previsao|data }}{% endif %}<br>
+      {{ o.status }}
+    </div>
+  </div>
+
+  <div class="duas">
+    <div class="bloco"><h2>CLIENTE</h2><strong>{{ cli.nome }}</strong>
+{{ [cli.telefone, cli.cpf_cnpj, cli.email]|select|join(' · ') }}
+{{ cli.endereco or '' }}</div>
+    <div class="bloco"><h2>VEÍCULO</h2><strong>{{ v.placa }}</strong> {{ v.marca }} {{ v.modelo }}
+{{ [v.ano, v.cor, v.combustivel, ('%d km' % o.km) if o.km]|select|join(' · ') }}</div>
+  </div>
+
+  {% if o.problema or o.avarias %}
+  <div class="{{ 'duas' if o.problema and o.avarias }}">
+    {% if o.problema %}<div class="bloco"><h2>PROBLEMA RELATADO</h2>{{ o.problema }}</div>{% endif %}
+    {% if o.avarias %}<div class="bloco"><h2>ESTADO DO VEÍCULO / AVARIAS</h2>{{ o.avarias }}</div>{% endif %}
+  </div>
+  {% endif %}
+  {% if o.laudo %}<div class="bloco"><h2>LAUDO TÉCNICO</h2>{{ o.laudo }}</div>{% endif %}
+
+  {% if itens %}
+  <table>
+    <thead><tr><th class="n">Qtd</th><th>Produto / Serviço</th><th class="n">Valor unitário</th><th class="n">Valor total</th></tr></thead>
+    <tbody>
+    {% for tipo, rotulo in [('peca', 'PEÇAS'), ('servico', 'MÃO DE OBRA')] %}
+      {% set grupo = itens|selectattr('tipo', 'equalto', tipo)|list %}
+      {% if grupo %}
+      <tr class="grupo"><td colspan="4">{{ rotulo }}</td></tr>
+      {% for i in grupo %}
+      <tr><td class="n">{{ i.qtd|qtd }}</td><td>{{ i.descricao }}</td>
+          <td class="n">{{ i.valor_unit|brl }}</td><td class="n">{{ i|total_item|brl }}</td></tr>
+      {% endfor %}
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  <table class="somas">
+    <tr><td>Total de peças</td><td class="n">{{ t.pecas|brl }}</td></tr>
+    <tr><td>Total de mão de obra</td><td class="n">{{ t.mao_de_obra|brl }}</td></tr>
+    {% if t.desconto %}
+    <tr><td>Subtotal</td><td class="n">{{ t.subtotal|brl }}</td></tr>
+    <tr><td>Desconto</td><td class="n">− {{ t.desconto|brl }}</td></tr>
+    {% endif %}
+    <tr class="final"><td>TOTAL GERAL R$</td><td class="n">{{ t.total|brl }}</td></tr>
+  </table>
+  {% endif %}
+
+  <div class="rodape">
+    {% if o.observacoes %}<div class="bloco"><h2>OBSERVAÇÕES</h2>{{ o.observacoes }}</div>{% endif %}
+    {% if o.pago %}<div class="pago">PAGO em {{ o.pago_em|data }}{% if o.forma_pgto %} · {{ o.forma_pgto }}{% endif %}</div>{% endif %}
+    <p class="autorizo">Concordo com o descrito acima e autorizo a execução dos serviços.</p>
+    <div class="assin"><div>Assinatura do cliente</div><div>{{ of.nome or oficina }}</div></div>
+  </div>
+</div>
+</body>
+</html>

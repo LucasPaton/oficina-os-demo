@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "macros.html" import campo, area %}
+{% block title %}Nova entrada{% endblock %}
+{% block main %}
+<h1>Nova entrada de veículo</h1>
+<form method="post" name="entrada">
+  {{ csrf_input }}
+  <input type="hidden" name="cliente_id" value="{{ val.cliente_id }}">
+
+  <div class="cartao">
+    <h2>Veículo</h2>
+    <p id="achou" class="aviso" hidden>Veículo já cadastrado — dados preenchidos.
+      O dono mudou? <button type="button" class="link" id="trocar">Trocar dono</button></p>
+    <div class="grade">
+      {{ campo('placa', 'Placa *', val.placa, 'text', 'required autofocus maxlength="10" style="text-transform:uppercase"') }}
+      {{ campo('marca', 'Marca', val.marca) }}
+      {{ campo('modelo', 'Modelo', val.modelo) }}
+      {{ campo('ano', 'Ano', val.ano, 'text', 'placeholder="2019/2019"') }}
+      {{ campo('cor', 'Cor', val.cor) }}
+      {{ campo('combustivel', 'Combustível', val.combustivel, 'text', 'list="combustiveis"') }}
+      {{ campo('km', 'Km', val.km, 'text', 'inputmode="numeric"') }}
+    </div>
+    <datalist id="combustiveis"><option>Flex<option>Gasolina<option>Etanol<option>Diesel<option>Híbrido<option>Elétrico</datalist>
+  </div>
+
+  <div class="cartao">
+    <h2>Cliente</h2>
+    <div class="grade">
+      {{ campo('nome', 'Nome *', val.nome, 'text', 'required') }}
+      {{ campo('telefone', 'Telefone', val.telefone, 'tel') }}
+      {{ campo('cpf_cnpj', 'CPF / CNPJ', val.cpf_cnpj) }}
+      {{ campo('email', 'E-mail', val.email, 'email') }}
+      <div class="largo">{{ campo('endereco', 'Endereço', val.endereco) }}</div>
+    </div>
+  </div>
+
+  <div class="cartao">
+    <h2>Entrada</h2>
+    <div class="grade">
+      {{ campo('entrada', 'Data de entrada', val.entrada or hoje, 'date') }}
+      {{ campo('previsao', 'Previsão de entrega', val.previsao, 'date') }}
+      <div class="largo">{{ area('problema', 'Problema relatado pelo cliente', val.problema) }}</div>
+      <div class="largo">{{ area('avarias', 'Estado do veículo / avarias (riscos, amassados, objetos no carro)', val.avarias, 2) }}</div>
+    </div>
+  </div>
+
+  <button class="btn primario">Abrir OS</button>
+</form>
+<script>
+const f = document.forms.entrada, achou = document.getElementById('achou');
+const CLI = ['nome', 'telefone', 'cpf_cnpj', 'email', 'endereco'];
+const VEI = ['marca', 'modelo', 'ano', 'cor', 'combustivel'];
+async function buscaPlaca() {
+  const p = f.placa.value.replace(/[^a-z0-9]/gi, '');
+  if (!p) return;
+  try {
+    const r = await fetch('/api/placa/' + encodeURIComponent(p));
+    if (!r.ok) { f.cliente_id.value = ''; achou.hidden = true; return; }
+    const d = await r.json();
+    VEI.forEach(k => f[k].value = d.veiculo[k] || '');
+    CLI.forEach(k => f[k].value = d.cliente[k] || '');
+    f.cliente_id.value = d.cliente.id;
+    achou.hidden = false;
+  } catch (e) { /* sem rede ou sessão expirada: segue preenchendo à mão */ }
+}
+f.placa.addEventListener('change', buscaPlaca);
+document.getElementById('trocar').onclick = () => {
+  f.cliente_id.value = '';
+  CLI.forEach(k => f[k].value = '');
+  achou.hidden = true;
+  f.nome.focus();
+};
+{% if request.method == 'GET' %}buscaPlaca();{% endif %}
+</script>
+{% endblock %}

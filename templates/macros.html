@@ -1,0 +1,23 @@
+{% macro campo(nome, rotulo, valor='', tipo='text', extra='') -%}
+<label>{{ rotulo }}<input type="{{ tipo }}" name="{{ nome }}" value="{{ valor if valor is not none else '' }}" {{ extra|safe }}></label>
+{%- endmacro %}
+
+{% macro area(nome, rotulo, valor='', linhas=3, extra='') -%}
+<label>{{ rotulo }}<textarea name="{{ nome }}" rows="{{ linhas }}" {{ extra|safe }}>{{ valor or '' }}</textarea></label>
+{%- endmacro %}
+
+{% macro selo(status) -%}<span class="status s-{{ status|scls }}">{{ status }}</span>{%- endmacro %}
+
+{% macro tabela_os(oss, coluna) -%}
+{% if oss %}
+<table>
+  <thead><tr><th>Nº</th><th>Entrada</th><th>{{ coluna }}</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for o in oss %}
+  <tr><td><a href="/os/{{ o.numero }}">{{ '%04d' % o.numero }}</a></td><td>{{ o.entrada|data }}</td>
+      <td>{{ o.placa if coluna == 'Placa' else o.nome }}</td><td>{{ selo(o.status) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="vazio">Sem ordens de serviço.</p>{% endif %}
+{%- endmacro %}

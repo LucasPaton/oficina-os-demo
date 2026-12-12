@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "macros.html" import campo %}
+{% block title %}Configurações{% endblock %}
+{% block main %}
+<h1>Configurações</h1>
+<form method="post" class="cartao">
+  {{ csrf_input }}
+  <h2>Dados da oficina (aparecem na OS impressa)</h2>
+  <div class="grade">
+    {{ campo('oficina_nome', 'Nome', c.oficina_nome) }}
+    {{ campo('oficina_cnpj', 'CNPJ', c.oficina_cnpj) }}
+    {{ campo('oficina_telefone', 'Telefone / WhatsApp', c.oficina_telefone) }}
+    {{ campo('oficina_email', 'E-mail', c.oficina_email, 'email') }}
+    <div class="largo">{{ campo('oficina_endereco', 'Endereço', c.oficina_endereco) }}</div>
+    {{ campo('numero_inicial', 'Número da primeira OS', c.numero_inicial, 'text', 'inputmode="numeric" placeholder="1"') }}
+  </div>
+  <p class="dica">Para a logo aparecer no impresso, troque o arquivo <code>static/logo.svg</code> na pasta do sistema.</p>
+  <button class="btn primario">Salvar</button>
+</form>
+
+<form method="post" class="cartao">
+  {{ csrf_input }}
+  <h2>Trocar a minha senha</h2>
+  <div class="grade">
+    {{ campo('senha_atual', 'Senha atual', '', 'password', 'autocomplete="current-password"') }}
+    {{ campo('senha_nova', 'Nova senha (mín. 6)', '', 'password', 'autocomplete="new-password"') }}
+  </div>
+  <button class="btn">Trocar senha</button>
+</form>
+
+{% if usuarios is not none %}
+<section class="cartao">
+  <h2>Usuários</h2>
+  <ul>{% for u in usuarios %}<li>{{ u.nome }}{% if u.admin %} (administrador){% endif %}</li>{% endfor %}</ul>
+  <form method="post" action="/usuarios">
+    {{ csrf_input }}
+    <h3>Novo usuário</h3>
+    <div class="grade">
+      {{ campo('nome', 'Usuário', '', 'text', 'maxlength="30" autocomplete="off"') }}
+      {{ campo('senha', 'Senha (mín. 6)', '', 'password', 'autocomplete="new-password"') }}
+    </div>
+    <button class="btn">Criar usuário</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="cartao">
+  <h2>Espaço no servidor</h2>
+  <p>Banco de dados (OS e comprovantes): <strong>{{ '%.2f' % espaco.banco }} GB</strong> ·
+     <strong>{{ '%.1f' % espaco.livre }} GB livres</strong> no cartão.</p>
+  <p class="dica">As fotos de nota são reduzidas automaticamente ao anexar, para ocupar pouco espaço.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "macros.html" import campo, tabela_os %}
+{% block title %}{{ v.placa }}{% endblock %}
+{% block main %}
+<div class="cab">
+  <h1>{{ v.placa }} <small>{{ v.marca }} {{ v.modelo }}</small></h1>
+  <a class="btn primario" href="/entrada?placa={{ v.placa }}">+ Nova entrada</a>
+</div>
+<p>Dono atual: <a href="/cliente/{{ cl.id }}">{{ cl.nome }}</a></p>
+<form method="post" class="cartao">
+  {{ csrf_input }}
+  <h2>Dados do veículo</h2>
+  <div class="grade">
+    {{ campo('placa', 'Placa *', v.placa, 'text', 'required maxlength="10"') }}
+    {{ campo('marca', 'Marca', v.marca) }}
+    {{ campo('modelo', 'Modelo', v.modelo) }}
+    {{ campo('ano', 'Ano', v.ano) }}
+    {{ campo('cor', 'Cor', v.cor) }}
+    {{ campo('combustivel', 'Combustível', v.combustivel) }}
+  </div>
+  <button class="btn primario">Salvar</button>
+</form>
+
+<section class="cartao">
+  <h2>Histórico de OS</h2>
+  {{ tabela_os(oss, 'Cliente') }}
+</section>
+
+<form method="post" action="/veiculo/{{ v.id }}/excluir" onsubmit="return confirm('Excluir este veículo?')">
+  {{ csrf_input }}<button class="link perigo">Excluir veículo</button>
+</form>
+{% endblock %}
