@@ -172,10 +172,12 @@
   <button class="btn primario" form="dados">Salvar OS</button>
 </div>
 
+{% if session.admin %}
 <form method="post" action="/os/{{ o.numero }}/excluir"
       onsubmit="return confirm('Excluir a OS {{ '%04d' % o.numero }}, os itens e as notas anexadas? Não dá para desfazer.')">
   {{ csrf_input }}<button class="link perigo">Excluir esta OS</button>
 </form>
+{% endif %}
 
 <script>
 // Avisa antes de sair da página com dados da OS digitados e não salvos

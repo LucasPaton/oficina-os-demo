@@ -3,6 +3,7 @@
 {% block title %}Configurações{% endblock %}
 {% block main %}
 <h1>Configurações</h1>
+{% if session.admin %}
 <form method="post" class="cartao">
   {{ csrf_input }}
   <h2>Dados da oficina (aparecem na OS impressa)</h2>
@@ -17,6 +18,7 @@
   <p class="dica">Para a logo aparecer no impresso, troque o arquivo <code>static/logo.svg</code> na pasta do sistema.</p>
   <button class="btn primario">Salvar</button>
 </form>
+{% endif %}
 
 <form method="post" class="cartao">
   {{ csrf_input }}

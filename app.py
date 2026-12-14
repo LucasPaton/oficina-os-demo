@@ -270,6 +270,10 @@ def ler_nota(dados, ext):
             os.remove(t)
 
 
+AVISO_DEMO = "Modo demonstração: troca de senha e exclusões estão desativadas nas contas de demonstração."
+DEMO_BLOQUEADO = {"os_excluir", "cliente_excluir", "veiculo_excluir"}
+
+
 def modo_demo():
     """Contas de demonstração (criadas pelo seed.py) só entram com DEMO_MODE=1."""
     return os.environ.get("DEMO_MODE", "").lower() in ("1", "true", "sim", "yes")
@@ -392,6 +396,9 @@ def criar_app(caminho_db=None):
         if session.get("demo") and not modo_demo():  # DEMO_MODE desligado derruba sessão demo
             session.clear()
         session.setdefault("csrf", secrets.token_hex(16))
+        if session.get("demo") and request.endpoint in DEMO_BLOQUEADO:
+            flash(AVISO_DEMO)
+            return redirect(request.path.rsplit("/excluir", 1)[0])
         if not db.tem_usuarios(bd()):
             if request.endpoint != "primeiro_acesso":
                 return redirect("/primeiro-acesso")
@@ -482,7 +489,11 @@ def criar_app(caminho_db=None):
         if request.method == "POST":
             f = request.form
             nova, ni = f.get("senha_nova", ""), f.get("numero_inicial", "").strip()
-            if nova and not check_password_hash(usuario_atual()["senha"], f.get("senha_atual", "")):
+            if (_campos(f, CAMPOS_OFICINA) or ni) and not session.get("admin"):
+                abort(403)  # dados da oficina e numeração só o administrador altera
+            if nova and session.get("demo"):
+                erro = AVISO_DEMO
+            elif nova and not check_password_hash(usuario_atual()["senha"], f.get("senha_atual", "")):
                 erro = "Senha atual incorreta."
             elif nova and len(nova) < 6:
                 erro = "A nova senha precisa ter pelo menos 6 caracteres."
@@ -694,6 +705,8 @@ def criar_app(caminho_db=None):
 
     @app.route("/os/<int:numero>/excluir", methods=["POST"])
     def os_excluir(numero):
+        if not session.get("admin"):
+            abort(403)
         o = pega_os(numero)
         bd().execute("DELETE FROM os WHERE id=?", (o["id"],))  # itens e notas vão junto (CASCADE)
         flash(f"OS {numero:04d} excluída.")
