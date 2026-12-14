@@ -1,7 +1,7 @@
-# Resumo da branch `feat/demo-inicial`
+# Resumo do projeto
 
 Versão pública de demonstração do sistema de OS, com marca e dados fictícios.
-Nada foi publicado: sem remote, sem push, sem repositório no GitHub.
+Publicado em https://github.com/LucasPaton/oficina-os-demo (CI com testes e build Docker).
 
 ## O que foi construído
 
@@ -12,7 +12,11 @@ Nada foi publicado: sem remote, sem push, sem repositório no GitHub.
   - coluna `usuario.demo` no banco; `db.criar_usuario(..., demo=True)`;
   - login de conta demo é recusado sem `DEMO_MODE=1`, e uma sessão demo aberta cai quando a
     variável é desligada;
-  - a tela de login mostra as credenciais só no modo demonstração.
+  - a tela de login mostra as credenciais só no modo demonstração;
+  - sessões de conta demo não trocam a senha nem excluem OS, clientes ou veículos (aviso na tela).
+- **Permissões**: coluna `usuario.admin`. Só o administrador cria usuários, altera os dados da
+  oficina e o número inicial em `/config` e exclui OS; os demais recebem 403 (a própria senha
+  continua liberada).
 - **Seed** (`seed.py`): 6 clientes fictícios (5 pessoas e 1 empresa), 7 veículos, 8 OS cobrindo
   os 5 status (Entrada, Em andamento, Concluída, Entregue, Cancelada), com itens, pagas e a
   receber; dados da oficina fictícios (CNPJ zerado, e-mails `example.com`, telefones
@@ -21,15 +25,15 @@ Nada foi publicado: sem remote, sem push, sem repositório no GitHub.
 - **OCR opcional**: código do original mantido; sem Tesseract o anexo é salvo e aparece o aviso
   para digitar o resumo (coberto por teste). Na imagem Docker o Tesseract entra só com
   `--build-arg COM_OCR=1`.
-- **Testes** (`tests/test_app.py`, 18 testes): autenticação (redirecionamento, senha errada e
-  bloqueio, sair, CSRF), permissão (usuário comum recebe 403 ao criar usuário e não vê a lista),
+- **Testes** (`tests/test_app.py`, 21 testes): autenticação (redirecionamento, senha errada e
+  bloqueio, sair, CSRF), permissão (usuário comum recebe 403 ao criar usuário, em `/config` e ao excluir OS; admin consegue),
   criar OS, mudar status, itens e totais, trava de OS entregue e paga, numeração sem
-  reaproveitar, seed, modo demo (contas e sessão), OCR ausente, parser de valores.
+  reaproveitar, seed, modo demo (contas, sessão, troca de senha e exclusão bloqueadas), OCR ausente, parser de valores.
 - **Docker**: `Dockerfile` (python:3.12-slim, usuário sem root, banco em `/data`, roda o seed e
   sobe o waitress) e `compose.yaml` (porta 8000, `DEMO_MODE=1`, volume `dados`).
 - **CI** (`.github/workflows/ci.yml`): job de testes e job que constrói a imagem, sobe o container
   e confere que a tela de login responde em modo demonstração.
-- **README.md** em PT-BR: o que é, espaço para capturas de tela, como rodar, modo demo, OCR,
+- **README.md** em PT-BR: o que é, capturas de tela (`docs/img/`), arquitetura, como rodar, modo demo, OCR,
   variáveis, stack e decisões.
 
 ## O que ficou de fora (de propósito)
@@ -42,9 +46,8 @@ Nada foi publicado: sem remote, sem push, sem repositório no GitHub.
   compra estão no código, mas sem teste com texto real).
 - `db.migrar` (migração de anexos de versões antigas) e o design doc/plano em `docs/`: só
   faziam sentido para o banco de produção.
-- Bloquear a troca de senha das contas demo: num demo público, um visitante pode trocar a
-  senha de `admin`. Hoje basta recriar o volume; se a demo for hospedada, vale travar.
-- Capturas de tela: o README tem só o espaço reservado (`docs/img/...`).
+- Reset automático da demo: as contas demo ainda criam e editam dados; voltar ao estado
+  original exige recriar o volume.
 
 ## Decisões
 
@@ -64,8 +67,8 @@ Nada foi publicado: sem remote, sem push, sem repositório no GitHub.
 > python -m venv .venv
 > .venv/Scripts/pip install -r requirements.txt -r requirements-dev.txt
 > .venv/Scripts/python -m pytest -q
-..................                                                       [100%]
-18 passed in 11.61s
+.....................                                                       [100%]
+21 passed
 ```
 
 Smoke local (banco temporário fora do repo):
@@ -98,10 +101,4 @@ original (a lista de termos não foi gravada aqui de propósito). Busca por IPs:
 
 ```
 grep -rnoE "([0-9]{1,3}\.){3}[0-9]{1,3}"   -> só 0.0.0.0 (endereço de bind em app.py e Dockerfile)
-```
-
-## Para publicar (quando aprovar)
-
-```
-gh repo create oficina-os-demo --public --source . --push
 ```

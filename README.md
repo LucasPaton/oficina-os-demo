@@ -35,7 +35,7 @@ O sistema substitui as fichas de papel do atendimento:
 - Cadastro de clientes e veículos com histórico de OS.
 - Comprovantes de compra das peças anexados à OS, com leitura automática opcional (OCR).
 - Impressão da OS em A4.
-- Login por usuário e senha; só o administrador cria usuários. Proteção CSRF em todos os
+- Login por usuário e senha; só o administrador cria usuários, altera os dados da oficina e exclui OS. Proteção CSRF em todos os
   formulários e bloqueio de 15 minutos após 5 senhas erradas.
 
 ## Arquitetura
@@ -211,14 +211,16 @@ Depois da entrada, a OS recebe itens (peça ou serviço), comprovantes, laudo, d
 - Token CSRF por sessão (`secrets.token_hex`) exigido em todo POST e comparado com `hmac.compare_digest`; sem token, a resposta é 400.
 - Sessão renovada no login (`session.clear()` e novo token CSRF), cookie `HttpOnly` e `SameSite=Lax`.
 - Bloqueio de 15 minutos após 5 senhas erradas, por IP + usuário, para que alguém errando de outro aparelho não tranque o usuário legítimo.
-- Só administrador cria usuários (`403` para os demais); `/primeiro-acesso` só funciona com o banco sem usuários e depois redireciona para o painel.
+- Só administrador cria usuários, altera os dados da oficina e o número inicial em `/config` e exclui OS (`403` para os demais; usuário comum continua trocando a própria senha); `/primeiro-acesso` só funciona com o banco sem usuários e depois redireciona para o painel.
 - Chave da sessão por `OFICINA_SECRET` ou gerada com `secrets.token_hex(32)` e guardada no banco.
 - Anexos servidos com o tipo detectado no envio, `X-Content-Type-Options: nosniff` e nome de arquivo gerado pelo sistema.
 - Contas de demonstração só entram com `DEMO_MODE` ligado, e sessões demo caem quando a variável é desligada.
+- Contas de demonstração não trocam a senha nem excluem OS, clientes ou veículos (aviso na tela), para que um visitante não tranque os demais fora.
 
 ## Limitações conhecidas
 
-- **Permissões:** fora a criação de usuários, todo usuário logado pode tudo: excluir OS (clientes e veículos só saem se não tiverem OS) e alterar os dados da oficina e o número inicial em `/config`.
+- **Permissões em dois níveis:** administrador e usuário comum. Fora `/config`, criação de usuários e exclusão de OS, o usuário comum pode tudo (inclusive excluir cliente e veículo sem OS).
+- **Demo pública:** as contas demo ainda editam e criam dados (OS, clientes, dados da oficina); o estado só volta ao original recriando o volume.
 - **Trava parcial:** em OS entregue e paga o servidor bloqueia só os itens; laudo, desconto, status e comprovantes continuam editáveis (é assim que se destrava).
 - **Transições de status livres:** qualquer status da lista é aceito, sem validar a sequência.
 - **Bloqueio de login em memória:** zera quando o serviço reinicia e vale por processo, o que basta com um processo do Waitress.
@@ -239,7 +241,7 @@ Abra http://localhost:8000 e entre com uma das contas de demonstração:
 
 | Usuário     | Senha      | Perfil                                  |
 |-------------|------------|-----------------------------------------|
-| `admin`     | `demo1234` | administrador (cria usuários)           |
+| `admin`     | `demo1234` | administrador (usuários, `/config`, excluir OS) |
 | `atendente` | `demo1234` | usuário comum                           |
 
 O `compose.yaml` liga `DEMO_MODE=1`; na primeira subida o `seed.py` cria clientes, veículos e
@@ -265,7 +267,7 @@ Sem `DEMO_MODE` e sem seed, o primeiro acesso pede para criar o administrador.
 .venv/bin/python -m pytest -q
 ```
 
-São 18 testes de ponta a ponta com o cliente de teste do Flask, cada um com um banco SQLite temporário: login e bloqueio, CSRF, permissão de admin, criação de OS, status, totais, trava dos itens, numeração sem reaproveitamento, seed, modo demonstração, OCR ausente e parser de valores. A CI roda os testes e depois faz o build da imagem Docker com um smoke test em `/login`.
+São 21 testes de ponta a ponta com o cliente de teste do Flask, cada um com um banco SQLite temporário: login e bloqueio, CSRF, permissão de admin (`/config`, exclusão de OS, criação de usuários), criação de OS, status, totais, trava dos itens, numeração sem reaproveitamento, seed, modo demonstração, OCR ausente e parser de valores. A CI roda os testes e depois faz o build da imagem Docker com um smoke test em `/login`.
 
 ## Modo demonstração
 
@@ -274,6 +276,7 @@ São 18 testes de ponta a ponta com o cliente de teste do Flask, cada um com um 
   `DEMO_MODE` estiver ligado**. Desligou a variável, o login delas é recusado e as sessões
   abertas caem. Contas criadas normalmente não são afetadas.
 - A tela de login mostra as credenciais apenas no modo demonstração.
+- Com a sessão de uma conta demo, troca de senha e exclusão de OS, cliente e veículo são recusadas com o aviso "Modo demonstração: ... desativadas".
 
 ## Leitura automática de notas (opcional)
 
