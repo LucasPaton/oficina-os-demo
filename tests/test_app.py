@@ -50,6 +50,28 @@ def test_usuario_comum_nao_cria_usuario(cli, app):
     assert c.login("intruso", "intruso123").status_code == 200  # não foi criado
 
 
+def _comum(cli, app):
+    from conftest import Cli
+    cli.post("/usuarios", nome="balcao", senha="balcao123")
+    c = Cli(app.test_client())
+    c.login("balcao", "balcao123")
+    return c
+
+
+def test_usuario_comum_recebe_403_em_config_e_exclusao(cli_os, app):
+    c = _comum(cli_os, app)
+    assert c.post("/config", oficina_nome="Invadida").status_code == 403
+    assert c.post("/config", numero_inicial="500").status_code == 403
+    assert c.post("/os/1/excluir").status_code == 403
+    assert "Invadida" not in html(c.get("/config")) and "Excluir esta OS" not in html(c.get("/os/1"))
+    assert c.post("/config", senha_atual="balcao123", senha_nova="outra123").status_code == 302  # a própria senha pode
+
+
+def test_admin_altera_config_e_exclui_os(cli_os):
+    assert "Configurações salvas." in html(cli_os.post("/config", oficina_nome="Oficina Nova", follow=True))
+    assert "OS 0001 excluída." in html(cli_os.post("/os/1/excluir", follow=True))
+
+
 def test_admin_cria_usuario(cli):
     r = cli.post("/usuarios", nome="mecanico", senha="mecanico1", follow=True)
     assert "Usuário mecanico criado." in html(r)
@@ -126,6 +148,23 @@ def test_atendente_demo_nao_e_admin(app, monkeypatch):
     c = Cli(app.test_client())
     c.login("atendente", seed.SENHA_DEMO)
     assert c.post("/usuarios", nome="novo", senha="novo1234").status_code == 403
+
+
+def test_modo_demo_bloqueia_senha_e_exclusao(app, monkeypatch):
+    from conftest import Cli
+    _semeia(app)
+    monkeypatch.setenv("DEMO_MODE", "1")
+    c = Cli(app.test_client())
+    c.login("admin", seed.SENHA_DEMO)
+    r = c.post("/config", senha_atual=seed.SENHA_DEMO, senha_nova="trocada1")
+    assert "estão desativadas" in html(r)
+    r = c.post("/os/1/excluir", follow=True)
+    assert "estão desativadas" in html(r)
+    con = db.conectar(app.config["DB"])
+    assert con.execute("SELECT 1 FROM os WHERE numero=1").fetchone()
+    con.close()
+    c.post("/sair")
+    assert c.login("admin", seed.SENHA_DEMO).status_code == 302  # senha continua a mesma
 
 
 def test_login_mostra_credenciais_so_no_modo_demo(app, monkeypatch):

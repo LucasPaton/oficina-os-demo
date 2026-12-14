@@ -105,7 +105,7 @@ FOTO_QUALIDADE = int(os.environ.get("OFICINA_FOTO_QUALIDADE", "75"))
 def _comprime(dados, ext):
     """Foto reduzida e regravada em JPEG -> (dados, ext). Devolve o original se não ficar menor.
 
-    ponytail: PDF fica como veio (o CamScanner já comprime, ~0,4 MB por página). Se PDF
+    nota: PDF fica como veio (o CamScanner já comprime, ~0,4 MB por página). Se PDF
     pesado virar problema, regravar a página embutida aqui.
     """
     if ext == "pdf":
@@ -130,7 +130,7 @@ def _comprime(dados, ext):
 def _resumo_ml(linhas):
     """Print de uma compra do Mercado Livre: nº da compra, data, produto, vendedor e total.
 
-    ponytail: calibrado com um print da tela "Minhas compras" do site no computador.
+    nota: calibrado com um print da tela "Minhas compras" do site no computador.
     Print do aplicativo no celular pode ter outro layout; ajustar os padrões aqui.
     """
     texto = "\n".join(linhas)
@@ -163,7 +163,7 @@ def _resumo_fiscal(linhas):
     """Só o que prova a compra: loja, CNPJ, nº/série, emissão, total e chave de acesso.
 
     Devolve None se o texto não parecer nota/cupom fiscal (menos de 3 desses dados).
-    ponytail: calibrado com cupom NFC-e; DANFE em folha A4 pode cair no texto geral.
+    nota: calibrado com cupom NFC-e; DANFE em folha A4 pode cair no texto geral.
     Para outros layouts, acrescentar padrões aqui.
     """
     texto = "\n".join(linhas)
@@ -221,7 +221,7 @@ def _limpa_ocr(bruto):
 def _jpeg_do_pdf(b):
     """A página escaneada (maior JPEG embutido) de um PDF de scanner, ou None.
 
-    ponytail: só PDF de digitalização (CamScanner e afins), que guarda a página como
+    nota: só PDF de digitalização (CamScanner e afins), que guarda a página como
     JPEG puro e só a primeira/maior página. PDF de texto (DANFE gerado pelo emissor)
     não é lido; para isso, renderizar com pdftoppm (poppler).
     """
@@ -268,6 +268,10 @@ def ler_nota(dados, ext):
     finally:
         for t in temps:
             os.remove(t)
+
+
+AVISO_DEMO = "Modo demonstração: troca de senha e exclusões estão desativadas nas contas de demonstração."
+DEMO_BLOQUEADO = {"os_excluir", "cliente_excluir", "veiculo_excluir"}
 
 
 def modo_demo():
@@ -392,6 +396,9 @@ def criar_app(caminho_db=None):
         if session.get("demo") and not modo_demo():  # DEMO_MODE desligado derruba sessão demo
             session.clear()
         session.setdefault("csrf", secrets.token_hex(16))
+        if session.get("demo") and request.endpoint in DEMO_BLOQUEADO:
+            flash(AVISO_DEMO)
+            return redirect(request.path.rsplit("/excluir", 1)[0])
         if not db.tem_usuarios(bd()):
             if request.endpoint != "primeiro_acesso":
                 return redirect("/primeiro-acesso")
@@ -445,7 +452,7 @@ def criar_app(caminho_db=None):
 
     # (ip, nome) -> (erros seguidos, hora do ultimo erro). Por ip+nome para que
     # alguem errando de outro aparelho nao tranque o usuario legitimo fora.
-    # ponytail: em memoria, zera ao reiniciar o servico; basta com 1 processo do waitress.
+    # nota: em memoria, zera ao reiniciar o servico; basta com 1 processo do waitress.
     falhas = {}
     MAX_FALHAS, BLOQUEIO = 5, 15 * 60
 
@@ -482,7 +489,11 @@ def criar_app(caminho_db=None):
         if request.method == "POST":
             f = request.form
             nova, ni = f.get("senha_nova", ""), f.get("numero_inicial", "").strip()
-            if nova and not check_password_hash(usuario_atual()["senha"], f.get("senha_atual", "")):
+            if (_campos(f, CAMPOS_OFICINA) or ni) and not session.get("admin"):
+                abort(403)  # dados da oficina e numeração só o administrador altera
+            if nova and session.get("demo"):
+                erro = AVISO_DEMO
+            elif nova and not check_password_hash(usuario_atual()["senha"], f.get("senha_atual", "")):
                 erro = "Senha atual incorreta."
             elif nova and len(nova) < 6:
                 erro = "A nova senha precisa ter pelo menos 6 caracteres."
@@ -539,13 +550,13 @@ def criar_app(caminho_db=None):
             p.append(st)
         elif st != "todas" and not q:  # padrão: só o que está na oficina
             sql += " AND o.status NOT IN ('Entregue','Cancelada')"
-        # ponytail: mostra só as 200 mais recentes; paginar se a busca não bastar.
+        # nota: mostra só as 200 mais recentes; paginar se a busca não bastar.
         oss = todos(sql + " ORDER BY o.numero DESC LIMIT 200", *p)
         total = totais_por_os(oss)
         if pagar:
             oss = [o for o in oss if total[o["id"]] > 0]
         cont = {r["status"]: r["n"] for r in todos("SELECT status, COUNT(*) n FROM os GROUP BY status")}
-        # ponytail: soma em Python todas as OS não pagas; trocar por SQL se passar de milhares.
+        # nota: soma em Python todas as OS não pagas; trocar por SQL se passar de milhares.
         devendo = [x for x in totais_por_os(todos(
             "SELECT id, desconto FROM os WHERE pago=0 AND status<>'Cancelada'")).values() if x > 0]
         return render_template("os_lista.html", oss=oss, total=total, q=q, status=st, pagar=pagar,
@@ -694,6 +705,8 @@ def criar_app(caminho_db=None):
 
     @app.route("/os/<int:numero>/excluir", methods=["POST"])
     def os_excluir(numero):
+        if not session.get("admin"):
+            abort(403)
         o = pega_os(numero)
         bd().execute("DELETE FROM os WHERE id=?", (o["id"],))  # itens e notas vão junto (CASCADE)
         flash(f"OS {numero:04d} excluída.")
@@ -708,7 +721,7 @@ def criar_app(caminho_db=None):
         return redirect(f"/os/{numero}")
 
     # ---------- comprovantes de compra das peças (ficam dentro do banco) ----------
-    # ponytail: arquivos como BLOB no SQLite (backup = um arquivo só). Se o banco passar de
+    # nota: arquivos como BLOB no SQLite (backup = um arquivo só). Se o banco passar de
     # alguns GB, mover os anexos para disco e guardar só o caminho.
 
     @app.route("/os/<int:numero>/nota", methods=["POST"])
